@@ -2,10 +2,10 @@
 
 Hex and Base64 from [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), written in [Rattle](https://github.com/anthropics/rattle), with contracts that say exactly what each function returns.
 
-The name is a snake that coils back into place: decoding what was encoded has to give back exactly what was there before. That is the theorem this library is after.
+The name is a snake that coils back into place: decoding what was encoded has to give back exactly what was there before. That is proved for the specifications, and the library is after it for the code.
 
 > [!WARNING]
-> **The proofs are not finished, and nothing here has been checked by Rattle yet.** So far only the logic is tested, as ordinary Rust. Rattle itself is an unaudited research preview with known holes.
+> **No code here is proved, and Rattle hasn't checked any of it yet.** The code is only tested, as ordinary Rust. What is proved is about the specifications, and was checked by AnTT alone. Rattle itself is an unaudited research preview with known holes.
 
 | Function | Promises |
 |---|---|
@@ -17,13 +17,14 @@ Hex is written in lower case, and read in both. Base64 is strict: it requires th
 ## To do
 
 - [ ] Prove the contracts
-- [ ] Prove `decode (encode x) ≡ Some x`, and for Base64 that `decode` takes nothing but what `encode` writes
-- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release. Until then CI fails.
-- [ ] Plant bugs each night, and require that the proofs refuse them
+- [x] Prove that the specifications fit together: `decode (encode x) ≡ some x` for [Hex](coilback/proofs/HexLaws.antt) and [Base64](coilback/proofs/Base64Laws.antt), and that Base64's `decode` takes nothing but what `encode` writes
+- [ ] Carry that over to the code, once its contracts are proved
+- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then CI tests the logic and skips the proofs.
+- [ ] Plant the bugs of [`bugs.py`](tests/bugs.py) there too, and require that the proofs refuse them
 
 ## Checks
 
-`ci/verify.sh` runs them all, here as in CI.
+`ci/verify.sh` runs them all, here as in CI. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
 
 1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code.
 2. `bazel build //...` checks the proofs.

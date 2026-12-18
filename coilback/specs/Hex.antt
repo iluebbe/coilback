@@ -12,12 +12,11 @@ digit n = cond (ltb n 10) (n + 48) (n + 87)
 
 -- A to F, from 65, count too.
 abbrev pub value_of : ℕ → Option ℕ
-value_of c =
-    cond (ltb c 48) none
-      (cond (ltb c 58) (some (c - 48))
-        (cond (ltb c 65) none
-          (cond (ltb c 71) (some (c - 55))
-            (cond (ltb c 97) none (cond (ltb c 103) (some (c - 87)) none)))))
+value_of c = cond (ltb c 48) none (
+    cond (ltb c 58) (some (c - 48)) (
+      cond (ltb c 65) none (
+        cond (ltb c 71) (some (c - 55))
+          (cond (ltb c 97) none (cond (ltb c 103) (some (c - 87)) none)))))
 
 abbrev pub encode : List ℕ → List ℕ
 encode [] = []
@@ -34,5 +33,5 @@ pair (some high) (some low) rest = onto [ high * 16 + low ] rest
 
 abbrev pub decode : List ℕ → Option (List ℕ)
 decode [] = some []
-decode (_ ∷ []) = none
+decode [ _ ] = none
 decode (high ∷ low ∷ rest) = pair (value_of high) (value_of low) (decode rest)

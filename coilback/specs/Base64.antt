@@ -13,24 +13,26 @@ symbol n =
       (cond (ltb n 52) (n + 71) (cond (ltb n 62) (n - 4) (cond (ltb n 63) 43 47)))
 
 abbrev pub value_of : ℕ → Option ℕ
-value_of c =
-    cond (ltb c 43) none
-      (cond (ltb c 44) (some 62)
-        (cond (ltb c 47) none
-          (cond (ltb c 48) (some 63)
-            (cond (ltb c 58) (some (c + 4))
-              (cond (ltb c 65) none
-                (cond (ltb c 91) (some (c - 65))
-                  (cond (ltb c 97) none (cond (ltb c 123) (some (c - 71)) none))))))))
+value_of c = cond (ltb c 43) none (
+    cond (ltb c 44) (some 62) (
+      cond (ltb c 47) none (
+        cond (ltb c 48) (some 63) (
+          cond (ltb c 58) (some (c + 4)) (
+            cond (ltb c 65) none (
+              cond (ltb c 91) (some (c - 65))
+                (cond (ltb c 97) none (cond (ltb c 123) (some (c - 71)) none))))))))
 
 -- 61 is the padding, =
 abbrev pub encode : List ℕ → List ℕ
 encode [] = []
-encode (a ∷ []) = [ symbol (a / 4), symbol (a % 4 * 16), 61, 61 ]
-encode (a ∷ b ∷ []) = [ symbol (a / 4), symbol (a % 4 * 16 + b / 16), symbol (b % 16 * 4), 61 ]
+encode [ a ] = [ symbol (a / 4), symbol (a % 4 * 16), 61, 61 ]
+encode [ a, b ] = [ symbol (a / 4), symbol (a % 4 * 16 + b / 16), symbol (b % 16 * 4), 61 ]
 encode (a ∷ b ∷ c ∷ rest) =
-    symbol (a / 4) ∷ symbol (a % 4 * 16 + b / 16) ∷ symbol (b % 16 * 4 + c / 64) ∷ symbol (c % 64)
-      ∷ encode rest
+    symbol (a / 4)
+    ∷ symbol (a % 4 * 16 + b / 16)
+    ∷ symbol (b % 16 * 4 + c / 64)
+    ∷ symbol (c % 64)
+    ∷ encode rest
 
 abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
 onto front none = none
@@ -61,7 +63,8 @@ two (some w) (some x) = cond (eqb (x % 16) 0) (some [ w * 4 + x / 16 ]) none
 abbrev pub last : ℕ → ℕ → ℕ → ℕ → Option (List ℕ)
 last a b c d =
     cond (eqb d 61)
-      (cond (eqb c 61) (two (value_of a) (value_of b)) (three (value_of a) (value_of b) (value_of c)))
+      (cond (eqb c 61) (two (value_of a) (value_of b))
+        (three (value_of a) (value_of b) (value_of c)))
       (four (value_of a) (value_of b) (value_of c) (value_of d))
 
 abbrev pub before : Option (List ℕ) → Option (List ℕ) → Option (List ℕ)
@@ -70,9 +73,9 @@ before (some group) rest = onto group rest
 
 abbrev pub decode : List ℕ → Option (List ℕ)
 decode [] = some []
-decode (_ ∷ []) = none
-decode (_ ∷ _ ∷ []) = none
-decode (_ ∷ _ ∷ _ ∷ []) = none
-decode (a ∷ b ∷ c ∷ d ∷ []) = last a b c d
+decode [ _ ] = none
+decode [ _, _ ] = none
+decode [ _, _, _ ] = none
+decode [ a, b, c, d ] = last a b c d
 decode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
     before (four (value_of a) (value_of b) (value_of c) (value_of d)) (decode (e ∷ rest))

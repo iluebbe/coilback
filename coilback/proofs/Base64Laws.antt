@@ -1,0 +1,177 @@
+-- Decoding gives back what was encoded, and takes nothing but what encoding writes.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from Rattle.coilback.specs.Base64 use
+    before, decode, encode, four, last, onto, symbol, three, two, value_of
+from Rattle.coilback.specs.Bytes use AreBytes
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use false
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+-- ---- Digits
+
+pub value_of-symbol : (n : ℕ) → n < 64 → value_of (symbol n) ≡ some n
+value_of-symbol n small = grind
+
+symbol-is_no_padding : (n : ℕ) → n < 64 → eqb (symbol n) 61 ≡ false
+symbol-is_no_padding n small = grind
+
+abbrev Writes : (c : ℕ) → Option ℕ → Type 0
+Writes c value = (n : ℕ) → value ≡ some n → (symbol n ≡ c) × (n < 64)
+
+pub symbol-value_of : (c : ℕ) → Writes c (value_of c)
+symbol-value_of c n is = (grind, grind)
+
+-- ---- Decoding what was encoded
+
+-- A group with no padding, whatever follows it.
+group : (w x y z : ℕ) (rest : List ℕ)
+    → w < 64
+    → x < 64
+    → y < 64
+    → z < 64
+    → decode (symbol w ∷ symbol x ∷ symbol y ∷ symbol z ∷ rest)
+      ≡ onto [ w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z ] (decode rest)
+group w x y z [] w-small x-small y-small z-small = grind only (value_of-symbol w w-small,
+    value_of-symbol x x-small, value_of-symbol y y-small, value_of-symbol z z-small,
+    symbol-is_no_padding z z-small)
+group w x y z (e ∷ rest) w-small x-small y-small z-small = grind only (value_of-symbol w w-small,
+    value_of-symbol x x-small, value_of-symbol y y-small, value_of-symbol z z-small)
+
+pub decode-encode : (bytes : List ℕ) → AreBytes bytes → decode (encode bytes) ≡ some bytes
+decode-encode [] _ = refl
+decode-encode [ a ] are =
+    let first = value_of-symbol (a / 4) (omega only are.0) in
+    let second = value_of-symbol (a % 4 * 16) omega in
+    let whole : a / 4 * 4 + a % 4 * 16 / 16 ≡ a = omega in
+    let unused : a % 4 * 16 % 16 ≡ 0 = omega in grind only (first, second, whole, unused)
+decode-encode [ a, b ] are =
+    let first = value_of-symbol (a / 4) (omega only are.0) in
+    let second = value_of-symbol (a % 4 * 16 + b / 16) (omega only are.1.0) in
+    let third = value_of-symbol (b % 16 * 4) omega in
+    let is_no_padding = symbol-is_no_padding (b % 16 * 4) omega in
+    let a-whole : a / 4 * 4 + (a % 4 * 16 + b / 16) / 16 ≡ a = omega only are.1.0 in
+    let b-whole : (a % 4 * 16 + b / 16) % 16 * 16 + b % 16 * 4 / 4 ≡ b = omega only are.1.0 in
+    let unused : b % 16 * 4 % 4 ≡ 0 = omega in
+    grind only (first, second, third, is_no_padding, a-whole, b-whole, unused)
+decode-encode (a ∷ b ∷ c ∷ rest) are =
+    let a-small = are.0 in
+    let b-small = are.1.0 in
+    let c-small = are.1.1.0 in
+    let is =
+      group (a / 4) (a % 4 * 16 + b / 16) (b % 16 * 4 + c / 64) (c % 64) (encode rest)
+        (omega only a-small) (omega only b-small) (omega only c-small) omega in
+    let a-whole : a / 4 * 4 + (a % 4 * 16 + b / 16) / 16 ≡ a = omega only b-small in
+    let b-whole : (a % 4 * 16 + b / 16) % 16 * 16 + (b % 16 * 4 + c / 64) / 4 ≡ b =
+      omega only (b-small, c-small) in
+    let c-whole : (b % 16 * 4 + c / 64) % 4 * 64 + c % 64 ≡ c = omega only c-small in
+    grind only (is, a-whole, b-whole, c-whole, decode-encode rest are.1.1.1)
+
+-- ---- Encoding what was decoded
+
+four-writes : (a b c d : ℕ) (v w x y : Option ℕ) (bytes : List ℕ)
+    → Writes a v
+    → Writes b w
+    → Writes c x
+    → Writes d y
+    → four v w x y ≡ some bytes
+    → (rest : List ℕ) → encode (bytes ++ rest) ≡ a ∷ b ∷ c ∷ d ∷ encode rest
+four-writes a b c d none _ _ _ bytes _ _ _ _ is = absurd cc
+four-writes a b c d (some _) none _ _ bytes _ _ _ _ is = absurd cc
+four-writes a b c d (some _) (some _) none _ bytes _ _ _ _ is = absurd cc
+four-writes a b c d (some _) (some _) (some _) none bytes _ _ _ _ is = absurd cc
+four-writes a b c d (some v) (some w) (some x) (some y) bytes to-a to-b to-c to-d is = λ rest.
+    let (a-is, v-small) = to-a v refl in
+    let (b-is, w-small) = to-b w refl in
+    let (c-is, x-small) = to-c x refl in
+    let (d-is, y-small) = to-d y refl in
+    let bytes-is : bytes ≡ [ v * 4 + w / 16, w % 16 * 16 + x / 4, x % 4 * 64 + y ] = cc in
+    let first : (v * 4 + w / 16) / 4 ≡ v = omega only w-small in
+    let second : (v * 4 + w / 16) % 4 * 16 + (w % 16 * 16 + x / 4) / 16 ≡ w =
+      omega only (w-small, x-small) in
+    let third : (w % 16 * 16 + x / 4) % 16 * 4 + (x % 4 * 64 + y) / 64 ≡ x =
+      omega only (x-small, y-small) in
+    let fourth : (x % 4 * 64 + y) % 64 ≡ y = omega only y-small in
+    grind only (bytes-is, first, second, third, fourth, a-is, b-is, c-is, d-is)
+
+three-writes : (a b c : ℕ) (v w x : Option ℕ) (bytes : List ℕ)
+    → Writes a v
+    → Writes b w
+    → Writes c x
+    → three v w x ≡ some bytes
+    → encode bytes ≡ [ a, b, c, 61 ]
+three-writes a b c none _ _ bytes _ _ _ is = absurd cc
+three-writes a b c (some _) none _ bytes _ _ _ is = absurd cc
+three-writes a b c (some _) (some _) none bytes _ _ _ is = absurd cc
+three-writes a b c (some v) (some w) (some x) bytes to-a to-b to-c is =
+    let (a-is, v-small) = to-a v refl in
+    let (b-is, w-small) = to-b w refl in
+    let (c-is, x-small) = to-c x refl in
+    let unused : x % 4 ≡ 0 = grind only is in
+    let bytes-is : bytes ≡ [ v * 4 + w / 16, w % 16 * 16 + x / 4 ] = grind only (is, unused) in
+    let first : (v * 4 + w / 16) / 4 ≡ v = omega only w-small in
+    let second : (v * 4 + w / 16) % 4 * 16 + (w % 16 * 16 + x / 4) / 16 ≡ w =
+      omega only (w-small, x-small) in
+    let third : (w % 16 * 16 + x / 4) % 16 * 4 ≡ x = omega only (x-small, unused) in
+    grind only (bytes-is, first, second, third, a-is, b-is, c-is)
+
+two-writes : (a b : ℕ) (v w : Option ℕ) (bytes : List ℕ)
+    → Writes a v
+    → Writes b w
+    → two v w ≡ some bytes
+    → encode bytes ≡ [ a, b, 61, 61 ]
+two-writes a b none _ bytes _ _ is = absurd cc
+two-writes a b (some _) none bytes _ _ is = absurd cc
+two-writes a b (some v) (some w) bytes to-a to-b is =
+    let (a-is, v-small) = to-a v refl in
+    let (b-is, w-small) = to-b w refl in
+    let unused : w % 16 ≡ 0 = grind only is in
+    let bytes-is : bytes ≡ [ v * 4 + w / 16 ] = grind only (is, unused) in
+    let first : (v * 4 + w / 16) / 4 ≡ v = omega only w-small in
+    let second : (v * 4 + w / 16) % 4 * 16 ≡ w = omega only (w-small, unused) in
+    grind only (bytes-is, first, second, a-is, b-is)
+
+last-writes :
+    (a b c d : ℕ) (bytes : List ℕ) → last a b c d ≡ some bytes → encode bytes ≡ [ a, b, c, d ]
+last-writes a b c d bytes is =
+    let to-a = symbol-value_of a in
+    let to-b = symbol-value_of b in
+    let to-c = symbol-value_of c in
+    let to-d = symbol-value_of d in
+    let no-padding : four (value_of a) (value_of b) (value_of c) (value_of d) ≡ some bytes
+        → encode (bytes ++ []) ≡ [ a, b, c, d ] =
+      λ it.
+        four-writes a b c d (value_of a) (value_of b) (value_of c) (value_of d) bytes to-a to-b to-c
+          to-d it [] in
+    grind only (is, two-writes a b (value_of a) (value_of b) bytes to-a to-b,
+      three-writes a b c (value_of a) (value_of b) (value_of c) bytes to-a to-b to-c, no-padding,
+      append-nil bytes, eqb-eq-true_iff c 61, eqb-eq-true_iff d 61)
+
+joined-writes : (a b c d : ℕ) (first rest : Option (List ℕ)) (text bytes : List ℕ)
+    → ((group : List ℕ)
+        → first ≡ some group
+        → (back : List ℕ) → encode (group ++ back) ≡ a ∷ b ∷ c ∷ d ∷ encode back)
+    → ((back : List ℕ) → rest ≡ some back → encode back ≡ text)
+    → before first rest ≡ some bytes
+    → encode bytes ≡ a ∷ b ∷ c ∷ d ∷ text
+joined-writes a b c d none _ text bytes _ _ is = absurd cc
+joined-writes a b c d (some _) none text bytes _ _ is = absurd cc
+joined-writes a b c d (some group) (some back) text bytes front-is back-is is =
+    let bytes-is : bytes ≡ group ++ back = cc in
+    grind only (bytes-is, front-is group refl back, back-is back refl)
+
+pub encode-decode : (text bytes : List ℕ) → decode text ≡ some bytes → encode bytes ≡ text
+encode-decode [] bytes is = let bytes-is : bytes ≡ [] = cc in grind only bytes-is
+encode-decode [ _ ] bytes is = absurd cc
+encode-decode [ _, _ ] bytes is = absurd cc
+encode-decode [ _, _, _ ] bytes is = absurd cc
+encode-decode [ a, b, c, d ] bytes is = last-writes a b c d bytes is
+encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) bytes is =
+    joined-writes a b c d (four (value_of a) (value_of b) (value_of c) (value_of d))
+      (decode (e ∷ rest)) (e ∷ rest) bytes
+      (λ group.
+        four-writes a b c d (value_of a) (value_of b) (value_of c) (value_of d) group
+          (symbol-value_of a) (symbol-value_of b) (symbol-value_of c) (symbol-value_of d))
+      (λ back. encode-decode (e ∷ rest) back) is

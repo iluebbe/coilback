@@ -1,0 +1,20 @@
+-- Decoding gives back what was encoded.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from Rattle.coilback.specs.Bytes use AreBytes
+from Rattle.coilback.specs.Hex use decode, digit, encode, value_of
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+pub value_of-digit : (n : ℕ) → n < 16 → value_of (digit n) ≡ some n
+value_of-digit n small = grind
+
+pub decode-encode : (bytes : List ℕ) → AreBytes bytes → decode (encode bytes) ≡ some bytes
+decode-encode [] _ = refl
+decode-encode (byte ∷ rest) are =
+    let high : value_of (digit (byte / 16)) ≡ some (byte / 16) =
+      value_of-digit (byte / 16) (omega only are.0) in
+    let low : value_of (digit (byte % 16)) ≡ some (byte % 16) = value_of-digit (byte % 16) omega in
+    let whole : byte / 16 * 16 + byte % 16 ≡ byte = omega in
+    grind only (high, low, whole, decode-encode rest are.1)
