@@ -1,0 +1,103 @@
+-- What one step of each loop that decodes does to the result that is left.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+use Rattle.coilback.specs.Base64 as base64
+use Rattle.coilback.specs.Hex as hex
+from native.List use length
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Hex
+
+pub hex-onto-nil : (it : Option (List ℕ)) → hex.onto [] it ≡ it
+hex-onto-nil none = refl
+hex-onto-nil (some it) = refl
+
+pub hex-onto-onto :
+    (a b : List ℕ) (it : Option (List ℕ)) → hex.onto a (hex.onto b it) ≡ hex.onto (a ++ b) it
+hex-onto-onto a b none = refl
+hex-onto-onto a b (some it) = ap some (sym (append_assoc a b it))
+
+pub hex-decode-pair : (bytes rest : List ℕ) (a b high low : ℕ)
+    → hex.value_of a ≡ some high
+    → hex.value_of b ≡ some low
+    → hex.onto bytes (hex.decode (a ∷ b ∷ rest))
+      ≡ hex.onto (bytes ++ [ high * 16 + low ]) (hex.decode rest)
+hex-decode-pair bytes rest a b high low high-is low-is =
+    ap (hex.onto bytes) (λ i. hex.pair (high-is i) (low-is i) (hex.decode rest))
+    ∙ hex-onto-onto bytes [ high * 16 + low ] (hex.decode rest)
+
+pub hex-decode-no_high :
+    (a b : ℕ) (rest : List ℕ) → hex.value_of a ≡ none → hex.decode (a ∷ b ∷ rest) ≡ none
+hex-decode-no_high a b rest is = λ i. hex.pair (is i) (hex.value_of b) (hex.decode rest)
+
+pub hex-decode-no_low : (a b high : ℕ) (rest : List ℕ)
+    → hex.value_of a ≡ some high
+    → hex.value_of b ≡ none
+    → hex.decode (a ∷ b ∷ rest) ≡ none
+hex-decode-no_low a b high rest high-is is = λ i. hex.pair (high-is i) (is i) (hex.decode rest)
+
+pub hex-decode-odd : (text : List ℕ) → length text ≡ 1 → hex.decode text ≡ none
+hex-decode-odd [] is = absurd omega
+hex-decode-odd [ _ ] is = refl
+hex-decode-odd (_ ∷ _ ∷ _) is = absurd omega
+
+-- ---- Base64
+
+pub base64-onto-nil : (it : Option (List ℕ)) → base64.onto [] it ≡ it
+base64-onto-nil none = refl
+base64-onto-nil (some it) = refl
+
+pub base64-onto-onto : (a b : List ℕ) (it : Option (List ℕ))
+    → base64.onto a (base64.onto b it) ≡ base64.onto (a ++ b) it
+base64-onto-onto a b none = refl
+base64-onto-onto a b (some it) = ap some (sym (append_assoc a b it))
+
+-- A group that isn't the last.
+pub base64-decode-group : (bytes rest : List ℕ) (a b c d w x y z : ℕ)
+    → base64.value_of a ≡ some w
+    → base64.value_of b ≡ some x
+    → base64.value_of c ≡ some y
+    → base64.value_of d ≡ some z
+    → 0 < length rest
+    → base64.onto bytes (base64.decode (a ∷ b ∷ c ∷ d ∷ rest))
+      ≡ base64.onto
+          (bytes ++ [ w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z ])
+          (base64.decode rest)
+base64-decode-group bytes [] a b c d w x y z a-is b-is c-is d-is more = absurd omega
+base64-decode-group bytes (e ∷ rest) a b c d w x y z a-is b-is c-is d-is more =
+    ap (base64.onto bytes) (λ i.
+      base64.before (base64.four (a-is i) (b-is i) (c-is i) (d-is i)) (base64.decode (e ∷ rest)))
+    ∙ base64-onto-onto bytes [ w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z ]
+        (base64.decode (e ∷ rest))
+
+four-none : (v w x y : Option ℕ)
+    → (v ≡ none) ⊎ (w ≡ none) ⊎ (x ≡ none) ⊎ (y ≡ none)
+    → base64.four v w x y ≡ none
+four-none none _ _ _ is = refl
+four-none (some _) none _ _ is = refl
+four-none (some _) (some _) none _ is = refl
+four-none (some _) (some _) (some _) none is = refl
+four-none (some _) (some _) (some _) (some _) is = absurd (grind only is)
+
+pub base64-decode-no_group : (a b c d : ℕ) (rest : List ℕ)
+    → (base64.value_of a ≡ none)
+      ⊎ (base64.value_of b ≡ none)
+      ⊎ (base64.value_of c ≡ none)
+      ⊎ (base64.value_of d ≡ none)
+    → 0 < length rest
+    → base64.decode (a ∷ b ∷ c ∷ d ∷ rest) ≡ none
+base64-decode-no_group a b c d [] is more = absurd omega
+base64-decode-no_group a b c d (e ∷ rest) is more =
+    ap (λ group. base64.before group (base64.decode (e ∷ rest)))
+      (four-none (base64.value_of a) (base64.value_of b) (base64.value_of c) (base64.value_of d) is)
+
+pub base64-decode-short :
+    (text : List ℕ) → 0 < length text → length text < 4 → base64.decode text ≡ none
+base64-decode-short [] some_left short = absurd omega
+base64-decode-short [ _ ] some_left short = refl
+base64-decode-short [ _, _ ] some_left short = refl
+base64-decode-short [ _, _, _ ] some_left short = refl
+base64-decode-short (_ ∷ _ ∷ _ ∷ _ ∷ _) some_left short = absurd omega
