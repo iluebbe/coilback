@@ -1,7 +1,7 @@
 """Verified encodings in Rattle."""
 
 module(
-    name = "rattle_encoding",
+    name = "tailbite",
     version = "0.1.0",
 )
 

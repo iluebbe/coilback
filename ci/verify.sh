@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 python3 ci/check_policy.py
 bazel build //...   # checks every proof
 bazel test //...
-python3 tests/differential.py --cases "${CASES:-20000}" "$(bazel info bazel-bin)/cli/encoding_cli"
+python3 tests/differential.py --cases "${CASES:-20000}" "$(bazel info bazel-bin)/cli/tailbite_cli"

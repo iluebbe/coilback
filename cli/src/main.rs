@@ -5,7 +5,7 @@
 
 use std::io::{self, Read, Write};
 
-use encoding::{base64, hex};
+use tailbite::{base64, hex};
 
 fn run(operation: u8, data: &[u8]) -> Option<Vec<u8>> {
     match operation {

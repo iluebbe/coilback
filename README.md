@@ -1,13 +1,15 @@
-# Verified encodings in Rattle
+# tailbite
 
 Hex and Base64 from [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), written in [Rattle](https://github.com/anthropics/rattle), with contracts that say exactly what each function returns.
+
+The name is a snake that bites its own tail: decoding what was encoded has to lead back to the start. That is the theorem this library is after.
 
 > [!WARNING]
 > **The proofs are not finished, and nothing here has been checked by Rattle yet.** So far only the logic is tested, as ordinary Rust. Rattle itself is an unaudited research preview with known holes.
 
 | Function | Promises |
 |---|---|
-| `hex::encode`, `base64::encode` | The result equals `encode` in [`specs/`](encoding/specs) |
+| `hex::encode`, `base64::encode` | The result equals `encode` in [`specs/`](tailbite/specs) |
 | `hex::decode`, `base64::decode` | The result equals `decode` there, and is `None` for every other input |
 
 Hex is written in lower case, and read in both. Base64 is strict: it requires the padding, takes no line breaks, and refuses unused bits that aren't 0, so each value has exactly one encoding.
