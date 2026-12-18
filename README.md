@@ -19,12 +19,12 @@ Hex is written in lower case, and read in both. Base64 is strict: it requires th
 - [ ] Prove the contracts
 - [x] Prove that the specifications fit together: `decode (encode x) ≡ some x` for [Hex](coilback/proofs/HexLaws.antt) and [Base64](coilback/proofs/Base64Laws.antt), and that Base64's `decode` takes nothing but what `encode` writes
 - [ ] Carry that over to the code, once its contracts are proved
-- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then CI tests the logic and skips the proofs.
+- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then no proof is checked.
 - [ ] Plant the bugs of [`bugs.py`](tests/bugs.py) there too, and require that the proofs refuse them
 
 ## Checks
 
-`ci/verify.sh` runs them all, here as in CI. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
+`ci/verify.sh` runs them all. GitHub's machines are too small for Rattle while this repository is private, so [`prove_locally.sh`](ci/prove_locally.sh) runs it on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
 
 1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code.
 2. `bazel build //...` checks the proofs.
