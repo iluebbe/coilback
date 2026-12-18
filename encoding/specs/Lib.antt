@@ -1,0 +1,4 @@
+-- What the encodings are. Read these two files to know what the crate promises.
+
+pub mod Base64
+pub mod Hex

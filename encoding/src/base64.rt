@@ -1,0 +1,129 @@
+//! Base 64 with padding, as RFC 4648 defines it in section 4.
+//!
+//! Decoding is strict, so that each value has one encoding. It takes no line breaks, requires the padding,
+//! and refuses a last digit whose unused bits aren't 0.
+
+ghost { use Rattle.encoding.specs.Base64 as twin };
+
+/// `=`
+const PAD: u8 = 61;
+
+/// The character of a digit.
+fn symbol(value: u8) -> u8
+    requires { value < 64 }
+    ensures { result ≡ twin.symbol value }
+{
+    if value < 26 {
+        value + 65
+    } else if value < 52 {
+        value + 71
+    } else if value < 62 {
+        value - 4
+    } else if value < 63 {
+        43
+    } else {
+        47
+    }
+}
+
+/// The digit that a character stands for. `=` is none.
+fn value_of(character: u8) -> Option<u8>
+    ensures value { result ≡ twin.value_of character }
+    ensures small { (digit : ℕ) → result ≡ Some digit → digit < 64 }
+{
+    if character < 43 {
+        None
+    } else if character < 44 {
+        Some(62)
+    } else if character < 47 {
+        None
+    } else if character < 48 {
+        Some(63)
+    } else if character < 58 {
+        Some(character + 4)
+    } else if character < 65 {
+        None
+    } else if character < 91 {
+        Some(character - 65)
+    } else if character < 97 {
+        None
+    } else if character < 123 {
+        Some(character - 71)
+    } else {
+        None
+    }
+}
+
+pub fn encode(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ twin.encode bytes.now }
+{
+    let mut text = Vec::new();
+    let mut i = 0;
+    'groups: while bytes.len() - i >= 3 {
+        let (a, b, c) = (bytes[i], bytes[i + 1], bytes[i + 2]);
+        text.push(symbol(a / 4));
+        text.push(symbol(a % 4 * 16 + b / 16));
+        text.push(symbol(b % 16 * 4 + c / 64));
+        text.push(symbol(c % 64));
+        i += 3;
+    }
+    if bytes.len() - i == 2 {
+        let (a, b) = (bytes[i], bytes[i + 1]);
+        text.push(symbol(a / 4));
+        text.push(symbol(a % 4 * 16 + b / 16));
+        text.push(symbol(b % 16 * 4));
+        text.push(PAD);
+    } else if bytes.len() - i == 1 {
+        let a = bytes[i];
+        text.push(symbol(a / 4));
+        text.push(symbol(a % 4 * 16));
+        text.push(PAD);
+        text.push(PAD);
+    }
+    text
+}
+
+/// Gives `None` unless `text` is what `encode` writes for some bytes.
+pub fn decode(text: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ twin.decode text.now }
+{
+    let mut bytes = Vec::new();
+    if text.len() == 0 {
+        return Some(bytes);
+    }
+
+    let mut i = 0;
+    'groups: while text.len() - i > 4 {
+        let w = value_of(text[i])?;
+        let x = value_of(text[i + 1])?;
+        let y = value_of(text[i + 2])?;
+        let z = value_of(text[i + 3])?;
+        bytes.push(w * 4 + x / 16);
+        bytes.push(x % 16 * 16 + y / 4);
+        bytes.push(y % 4 * 64 + z);
+        i += 4;
+    }
+    if text.len() - i < 4 {
+        return None;
+    }
+
+    // Only the last group may have padding.
+    let w = value_of(text[i])?;
+    let x = value_of(text[i + 1])?;
+    bytes.push(w * 4 + x / 16);
+    if text[i + 3] != PAD {
+        let y = value_of(text[i + 2])?;
+        let z = value_of(text[i + 3])?;
+        bytes.push(x % 16 * 16 + y / 4);
+        bytes.push(y % 4 * 64 + z);
+    } else if text[i + 2] != PAD {
+        let y = value_of(text[i + 2])?;
+        if y % 4 != 0 {
+            return None;
+        }
+        bytes.push(x % 16 * 16 + y / 4);
+    } else if x % 16 != 0 {
+        return None;
+    }
+    Some(bytes)
+}

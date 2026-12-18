@@ -1,0 +1,61 @@
+//! The vectors of RFC 4648, section 10, and inputs that decoding has to refuse.
+
+use crate::{base64, hex};
+
+#[partial]
+fn check_base64(bytes: &[u8], text: &[u8]) {
+    assert!(base64::encode(bytes).as_slice() == text);
+    match base64::decode(text) {
+        Some(back) => assert!(back.as_slice() == bytes),
+        None => panic!(),
+    }
+}
+
+#[partial]
+fn check_hex(bytes: &[u8], text: &[u8]) {
+    assert!(hex::encode(bytes).as_slice() == text);
+    match hex::decode(text) {
+        Some(back) => assert!(back.as_slice() == bytes),
+        None => panic!(),
+    }
+}
+
+#[test]
+#[partial]
+fn base64_matches_the_rfc() {
+    check_base64(b"", b"");
+    check_base64(b"f", b"Zg==");
+    check_base64(b"fo", b"Zm8=");
+    check_base64(b"foo", b"Zm9v");
+    check_base64(b"foob", b"Zm9vYg==");
+    check_base64(b"fooba", b"Zm9vYmE=");
+    check_base64(b"foobar", b"Zm9vYmFy");
+}
+
+#[test]
+#[partial]
+fn hex_matches_the_rfc() {
+    check_hex(b"", b"");
+    check_hex(b"f", b"66");
+    check_hex(b"foobar", b"666f6f626172");
+}
+
+#[test]
+#[partial]
+fn hex_takes_both_cases() {
+    assert!(hex::decode(b"fF").is_some());
+    assert!(hex::decode(b"f").is_none());
+    assert!(hex::decode(b"0g").is_none());
+}
+
+#[test]
+#[partial]
+fn base64_is_strict() {
+    assert!(base64::decode(b"Zg").is_none());
+    assert!(base64::decode(b"Zg=").is_none());
+    assert!(base64::decode(b"Zh==").is_none());
+    assert!(base64::decode(b"Zm9=").is_none());
+    assert!(base64::decode(b"Zg==Zg==").is_none());
+    assert!(base64::decode(b"Z===").is_none());
+    assert!(base64::decode(b"Zm9v\n").is_none());
+}

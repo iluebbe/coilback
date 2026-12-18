@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
+from native.List use drop, length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.encoding.crate.given {𝓁} as given
+use Rattle.encoding.specs.Base64 as base64
+use Rattle.encoding.specs.Hex as hex
+
+-- What is written, and then the encoding of what is left, is the encoding of it all.
+abbrev pub hex-encode : given.hex-encode-given
+hex-encode = record {
+  loop-byte = λ now. now.text ++ hex.encode now.byte-iterator ≡ hex.encode now.bytes.now;
+}
+
+abbrev pub hex-decode : given.hex-decode-given
+hex-decode = record {
+  loop-i = λ now.
+      (now.i ≤ length now.text.now)
+      × (hex.onto now.bytes (hex.decode (drop now.i now.text.now)) ≡ hex.decode now.text.now);
+  loop-i-measure = λ now. length now.text - now.i;
+}
+
+abbrev pub base64-encode : given.base64-encode-given
+base64-encode = record {
+  groups = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.text ++ base64.encode (drop now.i now.bytes.now) ≡ base64.encode now.bytes.now);
+  groups-measure = λ now. length now.bytes - now.i;
+}
+
+-- Some text is left after each group, since only the last one may have padding.
+abbrev pub base64-decode : given.base64-decode-given
+base64-decode = record {
+  groups = λ now.
+      (now.i + 1 ≤ length now.text.now)
+      × (base64.onto now.bytes (base64.decode (drop now.i now.text.now)) ≡ base64.decode now.text.now);
+  groups-measure = λ now. length now.text - now.i;
+}

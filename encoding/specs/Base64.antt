@@ -1,0 +1,78 @@
+-- Base 64 with padding, as RFC 4648 defines it in section 4. Decoding is strict.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, ltb
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- A to Z, a to z, 0 to 9, + and /
+abbrev pub symbol : ℕ → ℕ
+symbol n =
+    cond (ltb n 26) (n + 65)
+      (cond (ltb n 52) (n + 71) (cond (ltb n 62) (n - 4) (cond (ltb n 63) 43 47)))
+
+abbrev pub value_of : ℕ → Option ℕ
+value_of c =
+    cond (ltb c 43) none
+      (cond (ltb c 44) (some 62)
+        (cond (ltb c 47) none
+          (cond (ltb c 48) (some 63)
+            (cond (ltb c 58) (some (c + 4))
+              (cond (ltb c 65) none
+                (cond (ltb c 91) (some (c - 65))
+                  (cond (ltb c 97) none (cond (ltb c 123) (some (c - 71)) none))))))))
+
+-- 61 is the padding, =
+abbrev pub encode : List ℕ → List ℕ
+encode [] = []
+encode (a ∷ []) = [ symbol (a / 4), symbol (a % 4 * 16), 61, 61 ]
+encode (a ∷ b ∷ []) = [ symbol (a / 4), symbol (a % 4 * 16 + b / 16), symbol (b % 16 * 4), 61 ]
+encode (a ∷ b ∷ c ∷ rest) =
+    symbol (a / 4) ∷ symbol (a % 4 * 16 + b / 16) ∷ symbol (b % 16 * 4 + c / 64) ∷ symbol (c % 64)
+      ∷ encode rest
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+-- The bytes of four digits, of three and of two. The bits that are left over have to be 0.
+abbrev pub four : Option ℕ → Option ℕ → Option ℕ → Option ℕ → Option (List ℕ)
+four none _ _ _ = none
+four (some _) none _ _ = none
+four (some _) (some _) none _ = none
+four (some _) (some _) (some _) none = none
+four (some w) (some x) (some y) (some z) =
+    some [ w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z ]
+
+abbrev pub three : Option ℕ → Option ℕ → Option ℕ → Option (List ℕ)
+three none _ _ = none
+three (some _) none _ = none
+three (some _) (some _) none = none
+three (some w) (some x) (some y) =
+    cond (eqb (y % 4) 0) (some [ w * 4 + x / 16, x % 16 * 16 + y / 4 ]) none
+
+abbrev pub two : Option ℕ → Option ℕ → Option (List ℕ)
+two none _ = none
+two (some _) none = none
+two (some w) (some x) = cond (eqb (x % 16) 0) (some [ w * 4 + x / 16 ]) none
+
+-- Only the last group may have padding.
+abbrev pub last : ℕ → ℕ → ℕ → ℕ → Option (List ℕ)
+last a b c d =
+    cond (eqb d 61)
+      (cond (eqb c 61) (two (value_of a) (value_of b)) (three (value_of a) (value_of b) (value_of c)))
+      (four (value_of a) (value_of b) (value_of c) (value_of d))
+
+abbrev pub before : Option (List ℕ) → Option (List ℕ) → Option (List ℕ)
+before none _ = none
+before (some group) rest = onto group rest
+
+abbrev pub decode : List ℕ → Option (List ℕ)
+decode [] = some []
+decode (_ ∷ []) = none
+decode (_ ∷ _ ∷ []) = none
+decode (_ ∷ _ ∷ _ ∷ []) = none
+decode (a ∷ b ∷ c ∷ d ∷ []) = last a b c d
+decode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
+    before (four (value_of a) (value_of b) (value_of c) (value_of d)) (decode (e ∷ rest))

@@ -1,0 +1,62 @@
+//! Base 16, as RFC 4648 defines it in section 8, but written in lower case. Decoding takes both cases.
+
+ghost { use Rattle.encoding.specs.Hex as twin };
+
+/// The character of a digit.
+fn digit(value: u8) -> u8
+    requires { value < 16 }
+    ensures { result ≡ twin.digit value }
+{
+    if value < 10 { value + 48 } else { value + 87 }
+}
+
+/// The digit that a character stands for.
+fn value_of(character: u8) -> Option<u8>
+    ensures value { result ≡ twin.value_of character }
+    ensures small { (digit : ℕ) → result ≡ Some digit → digit < 16 }
+{
+    if character < 48 {
+        None
+    } else if character < 58 {
+        Some(character - 48)
+    } else if character < 65 {
+        None
+    } else if character < 71 {
+        Some(character - 55)
+    } else if character < 97 {
+        None
+    } else if character < 103 {
+        Some(character - 87)
+    } else {
+        None
+    }
+}
+
+pub fn encode(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ twin.encode bytes.now }
+{
+    let mut text = Vec::new();
+    for &byte in bytes {
+        text.push(digit(byte / 16));
+        text.push(digit(byte % 16));
+    }
+    text
+}
+
+/// Gives `None` for an odd length, or a character that is no digit.
+pub fn decode(text: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ twin.decode text.now }
+{
+    let mut bytes = Vec::new();
+    let mut i = 0;
+    while i < text.len() {
+        if text.len() - i < 2 {
+            return None;
+        }
+        let high = value_of(text[i])?;
+        let low = value_of(text[i + 1])?;
+        bytes.push(high * 16 + low);
+        i += 2;
+    }
+    Some(bytes)
+}

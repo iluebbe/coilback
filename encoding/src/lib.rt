@@ -1,0 +1,10 @@
+//! Hex and Base64 from RFC 4648. Each function equals its definition in `specs/`.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub mod base64;
+pub mod hex;
+
+#[cfg(test)]
+mod tests;
