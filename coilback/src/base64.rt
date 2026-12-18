@@ -3,7 +3,7 @@
 //! Decoding is strict, so that each value has one encoding. It takes no line breaks, requires the padding,
 //! and refuses a last digit whose unused bits aren't 0.
 
-ghost { use Rattle.tailbite.specs.Base64 as twin };
+ghost { use Rattle.coilback.specs.Base64 as twin };
 
 /// `=`
 const PAD: u8 = 61;

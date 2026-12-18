@@ -1,9 +1,9 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 rattle_binary(
-    name = "tailbite_cli",
+    name = "coilback_cli",
     deps = [
-        "//tailbite",
+        "//coilback",
         "@rattle//library/std",
     ],
 )

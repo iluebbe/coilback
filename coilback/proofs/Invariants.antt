@@ -5,9 +5,9 @@ from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
 from native.List use drop, length
 from std.List use ◌++◌
 from std.Path use ◌≡◌
-use Rattle.tailbite.crate.given {𝓁} as given
-use Rattle.tailbite.specs.Base64 as base64
-use Rattle.tailbite.specs.Hex as hex
+use Rattle.coilback.crate.given {𝓁} as given
+use Rattle.coilback.specs.Base64 as base64
+use Rattle.coilback.specs.Hex as hex
 
 -- What is written, and then the encoding of what is left, is the encoding of it all.
 abbrev pub hex-encode : given.hex-encode-given

@@ -1,6 +1,6 @@
 //! Base 16, as RFC 4648 defines it in section 8, but written in lower case. Decoding takes both cases.
 
-ghost { use Rattle.tailbite.specs.Hex as twin };
+ghost { use Rattle.coilback.specs.Hex as twin };
 
 /// The character of a digit.
 fn digit(value: u8) -> u8
