@@ -38,3 +38,7 @@ ci/verify.sh
 ```
 
 Without a release, [bootstrap the compiler](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source) first, which takes hours and 32 GiB of memory.
+
+## License
+
+[Apache License 2.0](LICENSE), the same as Rattle.
