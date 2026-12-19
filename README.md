@@ -34,7 +34,7 @@ Hex is written in lower case, and read in both. Base64 is strict: it requires th
 
 ## Using it
 
-Rattle has no package registry. Copy the folder `coilback/` to your own Bazel workspace, and add `//coilback` to the `deps` of your crate. The build then checks the proofs on your side too.
+Rattle itself has no package registry. Copy the folder `coilback/` to your own Bazel workspace, and add `//coilback` to the `deps` of your crate. The build then checks the proofs on your side too.
 
 ## Building
 
