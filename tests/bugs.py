@@ -1,4 +1,4 @@
-"""Bugs that the tests have to find, and later the proofs: a file, what it has once, and what to put there."""
+"""Bugs that the tests and the proofs have to find: a file, what it has once, and what to put there."""
 
 BUGS = [
     ("hex.rt", "character < 103", "character < 104"),
