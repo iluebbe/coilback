@@ -55,7 +55,8 @@ fn value_of(character: u8) -> Option<u8>
 }
 
 pub fn encode(bytes: &[u8]) -> Vec<u8>
-    ensures { result ≡ twin.encode bytes.now }
+    ensures value { result ≡ twin.encode bytes.now }
+    ensures back { twin.decode result ≡ Some bytes.now }
 {
     let mut text = Vec::new();
     let mut i = 0;
@@ -85,7 +86,8 @@ pub fn encode(bytes: &[u8]) -> Vec<u8>
 
 /// Gives `None` unless `text` is what `encode` writes for some bytes.
 pub fn decode(text: &[u8]) -> Option<Vec<u8>>
-    ensures { result ≡ twin.decode text.now }
+    ensures value { result ≡ twin.decode text.now }
+    ensures only { (bytes : List ℕ) → result ≡ Some bytes → twin.encode bytes ≡ text.now }
 {
     let mut bytes = Vec::new();
     if text.len() == 0 {

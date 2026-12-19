@@ -1,13 +1,22 @@
 -- What one step of each loop that decodes does to the result that is left.
 
-from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
 use Rattle.coilback.specs.Base64 as base64
+from Rattle.coilback.specs.Bytes use AreBytes
 use Rattle.coilback.specs.Hex as hex
-from native.List use length
+from native.List use get_elem?, length
 from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
-from std.Logic use ◌⊎◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- What Rattle knows about the bytes of a slice, for laws that want `AreBytes`.
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
 
 -- ---- Hex
 
@@ -93,6 +102,15 @@ base64-decode-no_group a b c d [] is more = absurd omega
 base64-decode-no_group a b c d (e ∷ rest) is more =
     ap (λ group. base64.before group (base64.decode (e ∷ rest)))
       (four-none (base64.value_of a) (base64.value_of b) (base64.value_of c) (base64.value_of d) is)
+
+-- Decoding stops at the third character, so it doesn't know the fourth.
+pub base64-decode-no_third : (a b c : ℕ) (rest : List ℕ)
+    → base64.value_of c ≡ none
+    → 1 < length rest
+    → base64.decode (a ∷ b ∷ c ∷ rest) ≡ none
+base64-decode-no_third a b c [] is more = absurd omega
+base64-decode-no_third a b c (d ∷ rest) is more =
+    base64-decode-no_group a b c d rest (inr (inr (inl is))) omega
 
 pub base64-decode-short :
     (text : List ℕ) → 0 < length text → length text < 4 → base64.decode text ≡ none

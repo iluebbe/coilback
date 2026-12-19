@@ -1,6 +1,5 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
 from native.List use drop, length
 from std.List use ◌++◌
@@ -36,6 +35,7 @@ abbrev pub base64-decode : given.base64-decode-given
 base64-decode = record {
   groups = λ now.
       (now.i + 1 ≤ length now.text.now)
-      × (base64.onto now.bytes (base64.decode (drop now.i now.text.now)) ≡ base64.decode now.text.now);
+      × (base64.onto now.bytes (base64.decode (drop now.i now.text.now))
+          ≡ base64.decode now.text.now);
   groups-measure = λ now. length now.text - now.i;
 }

@@ -3,10 +3,66 @@ mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 mod Base64Laws
 mod HexLaws
 mod LoopLaws
-
+from Prim.Native.Nat use ◌+◌, ◌<◌
+from Rattle.coilback.crate.needs use
+    base64-decode-returns-clause-only-goal, base64-decode-returns-goal,
+    base64-decode-returns-in_err-y-goal, base64-encode-returns-clause-back-goal,
+    base64-encode-returns-goal, hex-encode-returns-clause-back-goal, hex-encode-returns-goal
+use Rattle.coilback.crate.proofs.Base64Laws as base64-laws
+use Rattle.coilback.crate.proofs.HexLaws as hex-laws
+from Rattle.coilback.crate.proofs.LoopLaws use base64-decode-no_third, bytes-of-items
+use Rattle.coilback.specs.Base64 as base64
+use Rattle.coilback.specs.Hex as hex
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
-from native.List use drop_of_length-le
-from std.List use append-nil, append_assoc
+from native.List use drop, drop_of_length-le, length, length-drop
+from std.List use append-nil, append_assoc, ◌∷◌
+from std.Option use none
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc, drop_next, drop_of_length-le)
+
+pub base64-decode-returns-in_err-y : base64-decode-returns-in_err-y-goal {𝓁}
+base64-decode-returns-in_err-y known =
+    let text = known.args.text.now in
+    let i = known.groups.i in
+    let a = known.element-text.value in
+    let b = known.element-text-2.value in
+    let c = known.element-text-3.value in
+    let group : drop i text ≡ a ∷ b ∷ c ∷ drop (i + 3) text =
+      grind only (drop_next text i known.element-text.is,
+        drop_next text (i + 1) known.element-text-2.is,
+        drop_next text (i + 2) known.element-text-3.is) in
+    let more : 1 < length (drop (i + 3) text) =
+      omega only (length-drop (i + 3) text, known.groups-test.is, known.len-2.ensures.value) in
+    let refused : base64.value_of c ≡ none =
+      grind only (known.value_of-y.ensures.value, known.in_err-y.is) in
+    grind only (known.groups.invariant.1, group,
+      base64-decode-no_third a b c (drop (i + 3) text) refused more)
+
+-- The other clauses follow from the first one and the laws of the specs.
+
+pub hex-encode-returns : hex-encode-returns-goal {𝓁}
+hex-encode-returns known = grind default_tactic
+
+pub hex-encode-returns-clause-back : hex-encode-returns-clause-back-goal {𝓁}
+hex-encode-returns-clause-back known =
+    let bytes = known.args.bytes.now in
+    ap hex.decode (hex-encode-returns known)
+    ∙ hex-laws.decode-encode bytes (bytes-of-items bytes known.ranges.bytes-items)
+
+pub base64-encode-returns : base64-encode-returns-goal {𝓁}
+base64-encode-returns known = grind default_tactic
+
+pub base64-encode-returns-clause-back : base64-encode-returns-clause-back-goal {𝓁}
+base64-encode-returns-clause-back known =
+    let bytes = known.args.bytes.now in
+    ap base64.decode (base64-encode-returns known)
+    ∙ base64-laws.decode-encode bytes (bytes-of-items bytes known.ranges.bytes-items)
+
+pub base64-decode-returns : base64-decode-returns-goal {𝓁}
+base64-decode-returns known = grind default_tactic
+
+pub base64-decode-returns-clause-only : base64-decode-returns-clause-only-goal {𝓁}
+base64-decode-returns-clause-only known bytes found =
+    base64-laws.encode-decode known.args.text.now bytes (sym (base64-decode-returns known) ∙ found)
