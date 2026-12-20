@@ -57,6 +57,7 @@ fn value_of(character: u8) -> Option<u8>
 pub fn encode(bytes: &[u8]) -> Vec<u8>
     ensures value { result ≡ twin.encode bytes.now }
     ensures back { twin.decode result ≡ Some bytes.now }
+    ensures size { length result ≡ 4 * ((length bytes.now + 2) / 3) }
 {
     let mut text = Vec::new();
     let mut i = 0;

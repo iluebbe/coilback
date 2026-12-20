@@ -9,8 +9,8 @@ The name is a snake that coils back into place: decoding what was encoded gives 
 
 | Function | Promises |
 |---|---|
-| `hex::encode`, `base64::encode` | The result equals `encode` in [`specs/`](coilback/specs), and `decode` there gives back the bytes |
-| `hex::decode`, `base64::decode` | The result equals `decode` there, which is `None` for every other input. Base64's takes nothing but what `encode` writes |
+| `hex::encode`, `base64::encode` | The result equals `encode` in [`specs/`](coilback/specs), and `decode` there gives back the bytes. Hex has two characters for each byte, and Base64 four for each three that are begun |
+| `hex::decode`, `base64::decode` | The result equals `decode` there, which is `None` for every other input. Base64's takes nothing but what `encode` writes, and hex gives a byte for each two characters |
 
 Hex is written in lower case, and read in both. Base64 is strict: it requires the padding, takes no line breaks, and refuses unused bits that aren't 0, so each value has exactly one encoding.
 
@@ -19,7 +19,7 @@ Hex is written in lower case, and read in both. Base64 is strict: it requires th
 - [x] Prove the contracts of all functions
 - [x] Prove that the specifications fit together: `decode (encode x) ≡ some x` for [Hex](coilback/proofs/HexLaws.antt) and [Base64](coilback/proofs/Base64Laws.antt), and that Base64's `decode` takes nothing but what `encode` writes
 - [x] Plant the bugs of [`bugs.py`](tests/bugs.py), and require that the proofs refuse each ([`refused.py`](tests/refused.py))
-- [x] State that round trip in the contracts of the code too
+- [x] State that round trip in the contracts of the code too, and how long the result is
 - [x] Publish the compiler as a [release](https://github.com/iluebbe/coilback/releases/tag/toolchain-3237c14), with [`pack_toolchain.sh`](ci/pack_toolchain.sh)
 
 ## Checks

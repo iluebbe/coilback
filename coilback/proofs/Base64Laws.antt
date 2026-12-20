@@ -5,6 +5,7 @@ from Rattle.coilback.specs.Base64 use
     before, decode, encode, four, last, onto, symbol, three, two, value_of
 from Rattle.coilback.specs.Bytes use AreBytes
 from native.Bool use eqb, eqb-eq-true_iff
+from native.List use length
 from std.Bool use false
 from std.List use List, [], append-nil, ◌++◌, ◌∷◌
 from std.Option use Option, none, some
@@ -175,3 +176,11 @@ encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) bytes is =
         four-writes a b c d (value_of a) (value_of b) (value_of c) (value_of d) group
           (symbol-value_of a) (symbol-value_of b) (symbol-value_of c) (symbol-value_of d))
       (λ back. encode-decode (e ∷ rest) back) is
+
+-- ---- Four digits for each three bytes that are begun
+
+pub encode-size : (bytes : List ℕ) → length (encode bytes) ≡ 4 * ((length bytes + 2) / 3)
+encode-size [] = refl
+encode-size [ _ ] = refl
+encode-size [ _, _ ] = refl
+encode-size (_ ∷ _ ∷ _ ∷ rest) = omega only (encode-size rest)

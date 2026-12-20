@@ -7,7 +7,10 @@ from Prim.Native.Nat use ◌+◌, ◌<◌
 from Rattle.coilback.crate.needs use
     base64-decode-returns-clause-only-goal, base64-decode-returns-goal,
     base64-decode-returns-in_err-y-goal, base64-encode-returns-clause-back-goal,
-    base64-encode-returns-goal, hex-encode-returns-clause-back-goal, hex-encode-returns-goal
+    base64-encode-returns-clause-size-goal, base64-encode-returns-goal,
+    hex-decode-returns-clause-size-goal, hex-decode-returns-goal,
+    hex-encode-returns-clause-back-goal, hex-encode-returns-clause-size-goal,
+    hex-encode-returns-goal
 use Rattle.coilback.crate.proofs.Base64Laws as base64-laws
 use Rattle.coilback.crate.proofs.HexLaws as hex-laws
 from Rattle.coilback.crate.proofs.LoopLaws use base64-decode-no_third, bytes-of-items
@@ -51,6 +54,17 @@ hex-encode-returns-clause-back known =
     ap hex.decode (hex-encode-returns known)
     ∙ hex-laws.decode-encode bytes (bytes-of-items bytes known.ranges.bytes-items)
 
+pub hex-encode-returns-clause-size : hex-encode-returns-clause-size-goal {𝓁}
+hex-encode-returns-clause-size known =
+    ap length (hex-encode-returns known) ∙ hex-laws.encode-size known.args.bytes.now
+
+pub hex-decode-returns : hex-decode-returns-goal {𝓁}
+hex-decode-returns known = grind default_tactic
+
+pub hex-decode-returns-clause-size : hex-decode-returns-clause-size-goal {𝓁}
+hex-decode-returns-clause-size known bytes found =
+    hex-laws.decode-size known.args.text.now bytes (sym (hex-decode-returns known) ∙ found)
+
 pub base64-encode-returns : base64-encode-returns-goal {𝓁}
 base64-encode-returns known = grind default_tactic
 
@@ -59,6 +73,10 @@ base64-encode-returns-clause-back known =
     let bytes = known.args.bytes.now in
     ap base64.decode (base64-encode-returns known)
     ∙ base64-laws.decode-encode bytes (bytes-of-items bytes known.ranges.bytes-items)
+
+pub base64-encode-returns-clause-size : base64-encode-returns-clause-size-goal {𝓁}
+base64-encode-returns-clause-size known =
+    ap length (base64-encode-returns known) ∙ base64-laws.encode-size known.args.bytes.now
 
 pub base64-decode-returns : base64-decode-returns-goal {𝓁}
 base64-decode-returns known = grind default_tactic

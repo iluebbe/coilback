@@ -2,10 +2,11 @@
 
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
 from Rattle.coilback.specs.Bytes use AreBytes
-from Rattle.coilback.specs.Hex use decode, digit, encode, value_of
+from Rattle.coilback.specs.Hex use decode, digit, encode, pair, value_of
+from native.List use length
 from std.List use List, [], ◌∷◌
-from std.Option use some
-from std.Path use refl, ◌≡◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, ◌≡◌
 
 pub value_of-digit : (n : ℕ) → n < 16 → value_of (digit n) ≡ some n
 value_of-digit n small = grind
@@ -18,3 +19,25 @@ decode-encode (byte ∷ rest) are =
     let low : value_of (digit (byte % 16)) ≡ some (byte % 16) = value_of-digit (byte % 16) omega in
     let whole : byte / 16 * 16 + byte % 16 ≡ byte = omega in
     grind only (high, low, whole, decode-encode rest are.1)
+
+-- Two digits for each byte.
+pub encode-size : (bytes : List ℕ) → length (encode bytes) ≡ 2 * length bytes
+encode-size [] = refl
+encode-size (byte ∷ rest) = omega only (encode-size rest)
+
+pub decode-size : (text bytes : List ℕ) → decode text ≡ some bytes → length text ≡ 2 * length bytes
+decode-size [] bytes is = grind only is
+decode-size [ _ ] bytes is = absurd (cc only is)
+decode-size (high ∷ low ∷ rest) bytes is =
+    go (value_of high) (value_of low) (decode rest) (decode-size rest) is
+  where
+    go : (a b : Option ℕ) (it : Option (List ℕ))
+        → ((back : List ℕ) → it ≡ some back → length rest ≡ 2 * length back)
+        → pair a b it ≡ some bytes
+        → length (high ∷ low ∷ rest) ≡ 2 * length bytes
+    go none _ _ _ is = absurd (cc only is)
+    go (some _) none _ _ is = absurd (cc only is)
+    go (some _) (some _) none _ is = absurd (cc only is)
+    go (some a) (some b) (some back) size is =
+        let all : (a * 16 + b) ∷ back ≡ bytes = cc only is in
+        omega only (size back refl, ap length all)
