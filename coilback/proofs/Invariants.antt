@@ -1,11 +1,12 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
-from native.List use drop, length
+from native.List use drop, length, take
 from std.List use ◌++◌
 from std.Path use ◌≡◌
 use Rattle.coilback.crate.given {𝓁} as given
 use Rattle.coilback.specs.Base64 as base64
+use Rattle.coilback.specs.Base64Url as url
 use Rattle.coilback.specs.Hex as hex
 
 -- What is written, and then the encoding of what is left, is the encoding of it all.
@@ -38,4 +39,16 @@ base64-decode = record {
       × (base64.onto now.bytes (base64.decode (drop now.i now.text.now))
           ≡ base64.decode now.text.now);
   groups-measure = λ now. length now.text - now.i;
+}
+
+-- The URL-safe text of the standard one so far.
+abbrev pub base64-encode_url : given.base64-encode_url-given
+base64-encode_url = record {
+  loop-index = λ now. now.text ≡ url.unpadded (take now.index now.standard);
+}
+
+-- The standard text of the URL-safe one so far.
+abbrev pub base64-decode_url : given.base64-decode_url-given
+base64-decode_url = record {
+  loop-index = λ now. now.standard ≡ url.standard_of (take now.index now.text.now);
 }

@@ -1,0 +1,38 @@
+-- Base 64 with the URL-safe alphabet and without padding, as RFC 4648 defines it in section 5.
+
+from Prim.Native.Nat use ℕ, ◌%◌
+use Rattle.coilback.specs.Base64 as standard
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option
+
+-- `-` for `+`, and `_` for `/`.
+abbrev pub to_url : ℕ → ℕ
+to_url c = cond (eqb c 43) 45 (cond (eqb c 47) 95 c)
+
+-- Back to the standard alphabet. `+`, `/` and `=` become 0, which is no digit there.
+abbrev pub of_url : ℕ → ℕ
+of_url c =
+    cond (eqb c 45) 43
+      (cond (eqb c 95) 47 (cond (eqb c 43) 0 (cond (eqb c 47) 0 (cond (eqb c 61) 0 c))))
+
+-- The standard text in the URL-safe alphabet, without its padding.
+abbrev pub unpadded : List ℕ → List ℕ
+unpadded [] = []
+unpadded (c ∷ rest) = cond (eqb c 61) (unpadded rest) (to_url c ∷ unpadded rest)
+
+abbrev pub standard_of : List ℕ → List ℕ
+standard_of [] = []
+standard_of (c ∷ rest) = of_url c ∷ standard_of rest
+
+-- The padding that the standard text has after this many digits.
+abbrev pub padding : ℕ → List ℕ
+padding n = cond (eqb (n % 4) 2) [ 61, 61 ] (cond (eqb (n % 4) 3) [ 61 ] [])
+
+abbrev pub encode : List ℕ → List ℕ
+encode bytes = unpadded (standard.encode bytes)
+
+abbrev pub decode : List ℕ → Option (List ℕ)
+decode text = standard.decode (standard_of text ++ padding (length text))

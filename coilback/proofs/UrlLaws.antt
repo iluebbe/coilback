@@ -1,0 +1,188 @@
+-- The URL-safe alphabet: what it writes reads back, and it reads nothing else.
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌
+from Rattle.coilback.crate.proofs.Base64Laws use decode-encode, encode-decode
+use Rattle.coilback.specs.Base64 as standard
+from Rattle.coilback.specs.Base64 use symbol
+from Rattle.coilback.specs.Base64Url use
+    decode, encode, of_url, padding, standard_of, to_url, unpadded
+from Rattle.coilback.specs.Bytes use AreBytes
+from native.Bool use eqb
+from native.List use length
+from native.Nat use add-mod_right
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Characters
+
+symbol-kept : (n : ℕ) → (eqb (symbol n) 61 ≡ false) × (of_url (to_url (symbol n)) ≡ symbol n)
+symbol-kept n = (grind, grind)
+
+of_url-no_padding : (c : ℕ) → eqb (of_url c) 61 ≡ false
+of_url-no_padding c = grind
+
+url-back : (c n : ℕ) → of_url c ≡ symbol n → to_url (of_url c) ≡ c
+url-back c n is = grind only is
+
+-- ---- Writing
+
+kept-one :
+    (s : ℕ) (rest : List ℕ) → eqb s 61 ≡ false → unpadded (s ∷ rest) ≡ to_url s ∷ unpadded rest
+kept-one s rest kept = ap (λ it. cond it (unpadded rest) (to_url s ∷ unpadded rest)) kept
+
+unpadded-two : (w x : ℕ) (rest : List ℕ)
+    → unpadded (symbol w ∷ symbol x ∷ rest) ≡ to_url (symbol w) ∷ to_url (symbol x) ∷ unpadded rest
+unpadded-two w x rest =
+    kept-one (symbol w) (symbol x ∷ rest) (symbol-kept w).0
+    ∙ ap (λ it. to_url (symbol w) ∷ it) (kept-one (symbol x) rest (symbol-kept x).0)
+
+four-more : (n : ℕ) → padding (suc (suc (suc (suc n)))) ≡ padding n
+four-more n =
+    let more : suc (suc (suc (suc n))) ≡ n + 4 = omega in
+    ap (λ it. cond (eqb it 2) [ 61, 61 ] (cond (eqb it 3) [ 61 ] []))
+      (ap (λ it. it % 4) more ∙ add-mod_right n 4)
+
+-- The standard text comes back from the URL-safe one and its length.
+restored : (bytes : List ℕ)
+    → standard_of (unpadded (standard.encode bytes))
+        ++ padding (length (unpadded (standard.encode bytes)))
+      ≡ standard.encode bytes
+restored [] = refl
+restored [ a ] =
+    let w = a / 4 in
+    let x = a % 4 * 16 in
+    ap (λ it. standard_of it ++ padding (length it)) (unpadded-two w x [ 61, 61 ])
+    ∙ ap (λ it. [ it, of_url (to_url (symbol x)), 61, 61 ]) (symbol-kept w).1
+    ∙ ap (λ it. [ symbol w, it, 61, 61 ]) (symbol-kept x).1
+restored [ a, b ] =
+    let w = a / 4 in
+    let x = a % 4 * 16 + b / 16 in
+    let y = b % 16 * 4 in
+    let written : unpadded [ symbol w, symbol x, symbol y, 61 ]
+        ≡ [ to_url (symbol w), to_url (symbol x), to_url (symbol y) ] =
+      unpadded-two w x [ symbol y, 61 ]
+      ∙ ap (λ it. to_url (symbol w) ∷ to_url (symbol x) ∷ it)
+          (kept-one (symbol y) [ 61 ] (symbol-kept y).0) in
+    ap (λ it. standard_of it ++ padding (length it)) written
+    ∙ ap (λ it. [ it, of_url (to_url (symbol x)), of_url (to_url (symbol y)), 61 ])
+        (symbol-kept w).1
+    ∙ ap (λ it. [ symbol w, it, of_url (to_url (symbol y)), 61 ]) (symbol-kept x).1
+    ∙ ap (λ it. [ symbol w, symbol x, it, 61 ]) (symbol-kept y).1
+restored (a ∷ b ∷ c ∷ rest) =
+    let w = a / 4 in
+    let x = a % 4 * 16 + b / 16 in
+    let y = b % 16 * 4 + c / 64 in
+    let z = c % 64 in
+    let tail = standard.encode rest in
+    let written : unpadded (symbol w ∷ symbol x ∷ symbol y ∷ symbol z ∷ tail)
+        ≡ to_url (symbol w)
+          ∷ to_url (symbol x)
+          ∷ to_url (symbol y)
+          ∷ to_url (symbol z)
+          ∷ unpadded tail =
+      unpadded-two w x (symbol y ∷ symbol z ∷ tail)
+      ∙ ap (λ it. to_url (symbol w) ∷ to_url (symbol x) ∷ it) (unpadded-two y z tail) in
+    let back = λ (it : List ℕ).
+      of_url (to_url (symbol w))
+      ∷ of_url (to_url (symbol x))
+      ∷ of_url (to_url (symbol y))
+      ∷ of_url (to_url (symbol z))
+      ∷ it in
+    ap (λ it. standard_of it ++ padding (length it)) written
+    ∙ ap (λ it. back (standard_of (unpadded tail) ++ it)) (four-more (length (unpadded tail)))
+    ∙ ap back (restored rest)
+    ∙ ap
+        (λ it.
+          it
+          ∷ of_url (to_url (symbol x))
+          ∷ of_url (to_url (symbol y))
+          ∷ of_url (to_url (symbol z))
+          ∷ tail)
+        (symbol-kept w).1
+    ∙ ap (λ it. symbol w ∷ it ∷ of_url (to_url (symbol y)) ∷ of_url (to_url (symbol z)) ∷ tail)
+        (symbol-kept x).1
+    ∙ ap (λ it. symbol w ∷ symbol x ∷ it ∷ of_url (to_url (symbol z)) ∷ tail) (symbol-kept y).1
+    ∙ ap (λ it. symbol w ∷ symbol x ∷ symbol y ∷ it ∷ tail) (symbol-kept z).1
+
+pub decode-encode-url : (bytes : List ℕ) → AreBytes bytes → decode (encode bytes) ≡ some bytes
+decode-encode-url bytes are = ap standard.decode (restored bytes) ∙ decode-encode bytes are
+
+-- Four digits for each three bytes, and two or three for the bytes left over.
+pub encode-size-url : (bytes : List ℕ) → length (encode bytes) ≡ (4 * length bytes + 2) / 3
+encode-size-url [] = refl
+encode-size-url [ a ] = ap length (unpadded-two (a / 4) (a % 4 * 16) [ 61, 61 ])
+encode-size-url [ a, b ] =
+    ap length (unpadded-two (a / 4) (a % 4 * 16 + b / 16) [ symbol (b % 16 * 4), 61 ])
+    ∙ ap (λ it. suc (suc (length it)))
+        (kept-one (symbol (b % 16 * 4)) [ 61 ] (symbol-kept (b % 16 * 4)).0)
+encode-size-url (a ∷ b ∷ c ∷ rest) =
+    let tail = standard.encode rest in
+    let y = b % 16 * 4 + c / 64 in
+    let z = c % 64 in
+    ap length (unpadded-two (a / 4) (a % 4 * 16 + b / 16) (symbol y ∷ symbol z ∷ tail))
+    ∙ ap (λ it. suc (suc (length it))) (unpadded-two y z tail)
+    ∙ omega only (encode-size-url rest)
+
+-- ---- Reading
+
+abbrev Written : ℕ → Type 0
+Written c = (c ≡ 61) ⊎ ((n : ℕ) × (c ≡ symbol n))
+
+abbrev AllWritten : List ℕ → Type 0
+AllWritten [] = Unit {0}
+AllWritten (c ∷ rest) = Written c × AllWritten rest
+
+encode-written : (bytes : List ℕ) → AllWritten (standard.encode bytes)
+encode-written [] = tt
+encode-written [ a ] = (inr (a / 4, refl), (inr (a % 4 * 16, refl), (inl refl, (inl refl, tt))))
+encode-written [ a, b ] =
+    (inr (a / 4, refl), (inr (a % 4 * 16 + b / 16, refl), (inr (b % 16 * 4, refl), (inl refl, tt))))
+encode-written (a ∷ b ∷ c ∷ rest) = (inr (a / 4, refl), (inr (a % 4 * 16 + b / 16, refl),
+    (inr (b % 16 * 4 + c / 64, refl), (inr (c % 64, refl), encode-written rest))))
+
+all-front : (front back : List ℕ) → AllWritten (front ++ back) → AllWritten front
+all-front [] back all = tt
+all-front (c ∷ front) back all = (all.0, all-front front back all.1)
+
+unpadded-back : (text : List ℕ) → AllWritten (standard_of text) → unpadded (standard_of text) ≡ text
+unpadded-back [] all = refl
+unpadded-back (c ∷ rest) all = elim all.0 [
+  | inl pad ↦ absurd (grind only (pad, of_url-no_padding c))
+  | inr (n, is) ↦
+      kept-one (of_url c) (standard_of rest) (of_url-no_padding c)
+      ∙ ap (λ it. it ∷ unpadded (standard_of rest)) (url-back c n is)
+      ∙ ap (λ it. c ∷ it) (unpadded-back rest all.1)
+]
+
+cond-append :
+    (b : Bool) (x y z : List ℕ) (u : ℕ) → cond b x (u ∷ y) ++ z ≡ cond b (x ++ z) (u ∷ (y ++ z))
+cond-append true x y z u = refl
+cond-append false x y z u = refl
+
+pub unpadded-append :
+    (front back : List ℕ) → unpadded (front ++ back) ≡ unpadded front ++ unpadded back
+unpadded-append [] back = refl
+unpadded-append (c ∷ front) back =
+    ap (λ it. cond (eqb c 61) it (to_url c ∷ it)) (unpadded-append front back)
+    ∙ sym (cond-append (eqb c 61) (unpadded front) (unpadded front) (unpadded back) (to_url c))
+
+pads : (b c : Bool) → unpadded (cond b [ 61, 61 ] (cond c [ 61 ] [])) ≡ []
+pads true c = refl
+pads false true = refl
+pads false false = refl
+
+pub encode-decode-url : (text bytes : List ℕ) → decode text ≡ some bytes → encode bytes ≡ text
+encode-decode-url text bytes is =
+    let added = padding (length text) in
+    let whole : standard.encode bytes ≡ standard_of text ++ added =
+      encode-decode (standard_of text ++ added) bytes is in
+    let all : AllWritten (standard_of text) =
+      all-front (standard_of text) added (subst AllWritten whole (encode-written bytes)) in
+    ap unpadded whole
+    ∙ unpadded-append (standard_of text) added
+    ∙ ap (λ it. it ++ unpadded added) (unpadded-back text all)
+    ∙ ap (λ it. text ++ it) (pads (eqb (length text % 4) 2) (eqb (length text % 4) 3))
+    ∙ append-nil text

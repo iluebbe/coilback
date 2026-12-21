@@ -9,4 +9,10 @@ BUGS = [
     ("base64.rt", "else if x % 16 != 0", "else if x % 16 > 16"),
     ("base64.rt", "character + 4", "character + 3"),
     ("base64.rt", "text.len() - i > 4", "text.len() - i > 8"),
+    ("base64.rt", "if character == 43 {\n        MINUS", "if character == 43 {\n        43"),
+    ("base64.rt", "} else if character == UNDERSCORE {\n        47", "} else if character == UNDERSCORE {\n        95"),
+    ("base64.rt", "character == 43 || character == 47 || character == PAD", "character == 47 || character == PAD"),
+    ("base64.rt", "if standard[index] != PAD {", "if standard[index] != 0 {"),
+    ("base64.rt", "if text.len() % 4 == 2 {", "if text.len() % 4 == 1 {"),
+    ("base64.rt", "} else if text.len() % 4 == 3 {", "} else if text.len() % 4 == 0 {"),
 ]

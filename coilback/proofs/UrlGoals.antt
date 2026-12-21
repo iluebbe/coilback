@@ -1,0 +1,173 @@
+-- The goals of the URL-safe alphabet that the default tactic leaves open.
+
+from RattleGenerated.Prelude use ThisTarget
+mod UrlGoals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌
+from Rattle.coilback.crate.needs use
+    base64-decode_url-loop-index-preserved-goal, base64-decode_url-returns-clause-only-goal,
+    base64-decode_url-returns-goal, base64-encode_url-loop-index-preserved-goal,
+    base64-encode_url-returns-clause-back-goal, base64-encode_url-returns-clause-size-goal,
+    base64-encode_url-returns-goal
+from Rattle.coilback.crate.proofs.LoopLaws use bytes-of-items
+from Rattle.coilback.crate.proofs.UrlLaws use
+    decode-encode-url, encode-decode-url, encode-size-url, unpadded-append
+use Rattle.coilback.specs.Base64 as base64
+use Rattle.coilback.specs.Base64Url as url
+from Rattle.coilback.specs.Base64Url use of_url, padding, standard_of, to_url, unpadded
+from RattleLanguage.Target use address_space
+from native.Bool use eqb
+from native.List use get_elem?, length, take, take_of_length-le
+from std.Bool use cond, false
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+counts-on : (counter end size : ℕ)
+    → counter < end
+    → end < size
+    → size ≡ 2 ^ 64
+    → (counter + 1) % size ≡ suc counter
+counts-on counter end size less fits is =
+    subst (λ it. (counter + 1) % it ≡ suc counter) (sym is) (omega only (less, fits, is))
+
+take-push : (list : List ℕ) (i item : ℕ)
+    → get_elem? list i ≡ some item
+    → take (suc i) list ≡ take i list ++ [ item ]
+take-push [] i item is = absurd (grind only is)
+take-push (first ∷ list) zero item is = grind only is
+take-push (first ∷ list) (suc i) item is = ap (λ it. first ∷ it) (take-push list i item is)
+
+standard_of-push :
+    (text : List ℕ) (c : ℕ) → standard_of (text ++ [ c ]) ≡ standard_of text ++ [ of_url c ]
+standard_of-push [] c = refl
+standard_of-push (first ∷ text) c = ap (λ it. of_url first ∷ it) (standard_of-push text c)
+
+two-more : (list : List ℕ) (a b : ℕ) → (list ++ [ a ]) ++ [ b ] ≡ list ++ [ a, b ]
+two-more [] a b = refl
+two-more (first ∷ list) a b = ap (λ it. first ∷ it) (two-more list a b)
+
+-- ---- Writing
+
+pub base64-encode_url-loop-index-preserved : base64-encode_url-loop-index-preserved-goal {𝓁}
+base64-encode_url-loop-index-preserved known =
+    let standard = known.encode-standard.result in
+    let text = known.loop-index.text in
+    let i = known.loop-index.index in
+    let v = known.element-value.value in
+    let read : known.deref.result.now ≡ standard = grind only known.deref.ensures.value in
+    let at : get_elem? standard i ≡ some v =
+      ap (λ list. get_elem? list i) (sym read) ∙ known.element-value.is in
+    let longer : unpadded (take (suc i) standard) ≡ text ++ unpadded [ v ] =
+      ap unpadded (take-push standard i v at)
+      ∙ unpadded-append (take i standard) [ v ]
+      ∙ ap (λ it. it ++ unpadded [ v ]) (sym known.loop-index.invariant) in
+    subst (λ n. known.if-deref-ne61.text ≡ unpadded (take n standard))
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (elim known.if-deref-ne61.branch [
+        | inl way ↦
+            let again : way.deref-then-deref-ne61.result.now ≡ standard =
+              grind only way.deref-then-deref-ne61.ensures.value in
+            let same : way.element-value-2.value ≡ v =
+              grind only (ap (λ list. get_elem? list i) (sym again) ∙ way.element-value-2.is, at) in
+            let kept : eqb v 61 ≡ false = grind only way.if-deref-ne61.is in
+            way.text-is
+            ∙ way.push.ensures.value
+            ∙ ap (λ it. text ++ [ it ]) (way.to_url.ensures.value ∙ ap to_url same)
+            ∙ ap (λ b. text ++ cond b [] [ to_url v ]) (sym kept)
+            ∙ sym longer
+        | inr way ↦
+            way.text-is
+            ∙ sym (append-nil text)
+            ∙ ap (λ it. text ++ it) (sym (ap (λ c. unpadded [ c ]) way.if-deref-ne61.is))
+            ∙ sym longer
+      ])
+
+pub base64-encode_url-returns : base64-encode_url-returns-goal {𝓁}
+base64-encode_url-returns known =
+    let standard = known.encode-standard.result in
+    known.loop-index.invariant
+    ∙ ap unpadded (
+        take_of_length-le standard (omega only (known.loop-index-test.is, known.len.ensures.value)))
+    ∙ ap unpadded known.encode-standard.ensures.value
+
+pub base64-encode_url-returns-clause-back : base64-encode_url-returns-clause-back-goal {𝓁}
+base64-encode_url-returns-clause-back known =
+    let bytes = known.args.bytes.now in
+    ap url.decode (base64-encode_url-returns known)
+    ∙ decode-encode-url bytes (bytes-of-items bytes known.ranges.bytes-items)
+
+pub base64-encode_url-returns-clause-size : base64-encode_url-returns-clause-size-goal {𝓁}
+base64-encode_url-returns-clause-size known =
+    ap length (base64-encode_url-returns known) ∙ encode-size-url known.args.bytes.now
+
+-- ---- Reading
+
+pub base64-decode_url-loop-index-preserved : base64-decode_url-loop-index-preserved-goal {𝓁}
+base64-decode_url-loop-index-preserved known =
+    let text = known.args.text.now in
+    let i = known.loop-index.index in
+    let v = known.element-text.value in
+    subst (λ n. known.borrow-push.new ≡ standard_of (take n text))
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (known.push.ensures.value
+        ∙ ap (λ it. it ++ [ known.of_url.result ]) known.loop-index.invariant
+        ∙ ap (λ it. standard_of (take i text) ++ [ it ]) known.of_url.ensures.value
+        ∙ sym (standard_of-push (take i text) v)
+        ∙ ap standard_of (sym (take-push text i v known.element-text.is)))
+
+pub base64-decode_url-returns : base64-decode_url-returns-goal {𝓁}
+base64-decode_url-returns known =
+    let text = known.args.text.now in
+    let n = length text in
+    let before : known.loop-index.standard ≡ standard_of text =
+      known.loop-index.invariant
+      ∙ ap standard_of (
+          take_of_length-le text
+            (omega only (known.loop-index-test.is, known.len.ensures.value))) in
+    let rest : known.len-2.result % 4 ≡ n % 4 = ap (λ m. m % 4) known.len-2.ensures.value in
+    let ended : known.if-len-eq2.standard ≡ standard_of text ++ padding n =
+      elim known.if-len-eq2.branch [
+        | inl way ↦
+            way.standard-is
+            ∙ way.push-then-len-eq2-2.ensures.value
+            ∙ ap (λ it. it ++ [ 61 ])
+                (way.push-then-len-eq2.ensures.value ∙ ap (λ it. it ++ [ 61 ]) before)
+            ∙ two-more (standard_of text) 61 61
+            ∙ ap (λ m. standard_of text ++ cond (eqb m 2) [ 61, 61 ] (cond (eqb m 3) [ 61 ] []))
+                (sym (sym rest ∙ way.if-len-eq2.is))
+        | inr way ↦
+            let not-two : eqb (n % 4) 2 ≡ false = grind only (way.if-len-eq2.is, rest) in
+            let rest-2 : known.len-2.result ≡ way.len-else-len-eq2.result =
+              known.len-2.ensures.value ∙ sym way.len-else-len-eq2.ensures.value in
+            way.standard-is ∙ elim way.if-len-eq3.branch [
+              | inl way-3 ↦
+                  let three : n % 4 ≡ 3 = sym rest ∙ ap (λ m. m % 4) rest-2 ∙ way-3.if-len-eq3.is in
+                  way-3.standard-is
+                  ∙ way-3.push-then-len-eq3.ensures.value
+                  ∙ ap (λ it. it ++ [ 61 ]) before
+                  ∙ ap (λ m. standard_of text ++ cond (eqb m 3) [ 61 ] []) (sym three)
+                  ∙ ap (λ b. standard_of text ++ cond b [ 61, 61 ] (cond (eqb (n % 4) 3) [ 61 ] []))
+                      (sym not-two)
+              | inr way-3 ↦
+                  let not-three : eqb (n % 4) 3 ≡ false =
+                    grind only (way-3.if-len-eq3.is, rest, rest-2) in
+                  way-3.standard-is
+                  ∙ before
+                  ∙ sym (append-nil (standard_of text))
+                  ∙ ap (λ b. standard_of text ++ cond b [ 61 ] []) (sym not-three)
+                  ∙ ap (λ b. standard_of text ++ cond b [ 61, 61 ] (cond (eqb (n % 4) 3) [ 61 ] []))
+                      (sym not-two)
+            ]
+      ] in
+    let read : known.deref.result.now ≡ known.if-len-eq2.standard =
+      grind only known.deref.ensures.value in
+    known.decode.ensures.value ∙ ap base64.decode (read ∙ ended)
+
+pub base64-decode_url-returns-clause-only : base64-decode_url-returns-clause-only-goal {𝓁}
+base64-decode_url-returns-clause-only known bytes found =
+    encode-decode-url known.args.text.now bytes (sym (base64-decode_url-returns known) ∙ found)

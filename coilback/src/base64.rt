@@ -2,8 +2,12 @@
 //!
 //! Decoding is strict, so that each value has one encoding. It takes no line breaks, requires the padding,
 //! and refuses a last digit whose unused bits aren't 0.
+//!
+//! `encode_url` and `decode_url` take the URL-safe alphabet of section 5 instead, without padding, as JSON Web Tokens
+//! do. Their decoding is as strict.
 
 ghost { use Rattle.coilback.specs.Base64 as twin };
+ghost { use Rattle.coilback.specs.Base64Url as url };
 
 /// `=`
 const PAD: u8 = 61;
@@ -129,4 +133,73 @@ pub fn decode(text: &[u8]) -> Option<Vec<u8>>
         return None;
     }
     Some(bytes)
+}
+
+// ---- The URL-safe alphabet
+
+/// `-`, which stands for `+` in the URL-safe alphabet.
+const MINUS: u8 = 45;
+/// `_`, which stands for `/` there.
+const UNDERSCORE: u8 = 95;
+
+/// The character in the URL-safe alphabet.
+fn to_url(character: u8) -> u8
+    ensures { result ≡ url.to_url character }
+{
+    if character == 43 {
+        MINUS
+    } else if character == 47 {
+        UNDERSCORE
+    } else {
+        character
+    }
+}
+
+/// The character in the standard alphabet. `+`, `/` and `=` become 0, which is no digit there.
+fn of_url(character: u8) -> u8
+    ensures { result ≡ url.of_url character }
+{
+    if character == MINUS {
+        43
+    } else if character == UNDERSCORE {
+        47
+    } else if character == 43 || character == 47 || character == PAD {
+        0
+    } else {
+        character
+    }
+}
+
+/// Base 64 with the URL-safe alphabet, `-` and `_` for `+` and `/`, and without the padding.
+pub fn encode_url(bytes: &[u8]) -> Vec<u8>
+    ensures value { result ≡ url.encode bytes.now }
+    ensures back { url.decode result ≡ Some bytes.now }
+    ensures size { length result ≡ (4 * length bytes.now + 2) / 3 }
+{
+    let standard = encode(bytes);
+    let mut text = Vec::new();
+    for index in 0..standard.len() {
+        if standard[index] != PAD {
+            text.push(to_url(standard[index]));
+        }
+    }
+    text
+}
+
+/// Gives `None` unless `text` is what `encode_url` writes for some bytes. So it refuses padding, `+` and `/`.
+pub fn decode_url(text: &[u8]) -> Option<Vec<u8>>
+    ensures value { result ≡ url.decode text.now }
+    ensures only { (bytes : List ℕ) → result ≡ Some bytes → url.encode bytes ≡ text.now }
+{
+    let mut standard = Vec::new();
+    for index in 0..text.len() {
+        standard.push(of_url(text[index]));
+    }
+    if text.len() % 4 == 2 {
+        standard.push(PAD);
+        standard.push(PAD);
+    } else if text.len() % 4 == 3 {
+        standard.push(PAD);
+    }
+    decode(&standard)
 }

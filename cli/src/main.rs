@@ -13,6 +13,8 @@ fn run(operation: u8, data: &[u8]) -> Option<Vec<u8>> {
         1 => hex::decode(data),
         2 => Some(base64::encode(data)),
         3 => base64::decode(data),
+        4 => Some(base64::encode_url(data)),
+        5 => base64::decode_url(data),
         _ => panic!("unknown operation"),
     }
 }

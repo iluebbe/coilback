@@ -3,6 +3,8 @@ mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 mod Base64Laws
 mod HexLaws
 mod LoopLaws
+pub mod UrlGoals
+mod UrlLaws
 from Prim.Native.Nat use ◌+◌, ◌<◌
 from Rattle.coilback.crate.needs use
     base64-decode-returns-clause-only-goal, base64-decode-returns-goal,
